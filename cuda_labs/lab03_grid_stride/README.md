@@ -1,0 +1,63 @@
+# Lab 03：Grid-Stride Loop（固定线程数处理任意大规模数据）
+
+> **难度**：⭐☆☆☆☆ ｜ **核心技能**：Grid-Stride Loop、`cudaDeviceProp`、SM 并行度  
+> **与 AI Infra / 面试联系**：生产级算子库（cuBLAS / FlashAttention / PyTorch）广泛采用 Grid-Stride Loop 提升硬件复用与可扩展性。
+
+---
+
+## 1. 学习目标
+- 掌握 **Grid-Stride Loop** 写法，让固定数量的 Block 处理任意大小 `N` 的数组；
+- 学会用 `cudaGetDeviceProperties` 查询当前 GPU 的 `multiProcessorCount`（SM 数量）。
+
+## 2. 前置环境与编译命令
+```bash
+nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab03
+./lab03
+```
+
+## 3. 目录结构与接口契约
+```text
+lab03_grid_stride/
+├── README.md
+└── main.cu
+```
+核心写法：
+```cpp
+__global__ void vec_add_stride(const float* a, const float* b, float* c, int n) {
+    int idx    = blockIdx.x * blockDim.x + threadIdx.x;
+    int stride = blockDim.x * gridDim.x;
+    for (int i = idx; i < n; i += stride) {
+        c[i] = a[i] + b[i];
+    }
+}
+```
+
+## 4. 分步任务与测试用例
+- [ ] 查询 `prop.multiProcessorCount`（如 A100 为 108，H100 为 132）；
+- [ ] 分别实现并对比 **A: 1 线程 1 元素（`grid = ceil(N/256)`）** 与 **B: Grid-Stride Loop（`grid = 1*SM, 8*SM, 32*SM`）**；
+- [ ] 测试规模：`N = 100,000,000`（1 亿 float ≈ 400 MB/数组，共 ~1.2 GB，注意检查显卡显存够不够！不够可改 `1 << 26`）；
+- [ ] 用 `CUDA Event` 测量两种方式耗时并计算有效 HBM 带宽 `GB/s`（`3 * N * 4 / time_s / 1e9`）。
+
+## 5. 预期输出样例
+```text
+GPU: <型号> | SMs: 108
+[PASS] 1-elem-per-thread   : X.XX ms (XXX GB/s)
+[PASS] stride (grid=1*SM)  : X.XX ms (XXX GB/s)
+[PASS] stride (grid=32*SM) : X.XX ms (XXX GB/s)
+```
+
+## 6. 故意踩坑 / 常见报错对照
+1. **`int` 溢出**：当 `N` 非常大时，`idx` 和 `stride` 计算最好用 `size_t` 或确认在 `int` 范围内。
+2. **`grid` 太小（如只起 `1` 个 Block）**：只用到了 1 个 SM，带宽会暴跌几十倍。
+3. **显存不足（OOM）**：`N = 1e8` 三个数组约 1.2 GB；若用 `cudaMalloc` 忘了检查返回值，后面全错。
+
+## 7. 观察与思考题（面试高频）
+1. 为什么 `grid = 32 * num_SMs` 通常远快于 `grid = 1 * num_SMs`？
+2. 相比“1 线程 1 元素”，Grid-Stride Loop 在 **线程创建/销毁开销** 和 **单线程数据复用（如先读一个公共常量）** 上有什么优势？
+3. 在一个线程循环里，相邻线程在每一轮 `i` 访问的显存地址是否依然保持**合并访存（Coalesced）**？
+
+## 8. 本地实验记录
+- GPU SM 数量：`____`
+- 1 线程 1 元素：`____ ms` / `____ GB/s`
+- `stride (grid=32*SM)`：`____ ms` / `____ GB/s`
+- 思考总结：`________`

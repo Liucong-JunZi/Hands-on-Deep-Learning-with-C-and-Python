@@ -1,0 +1,54 @@
+# Lab 06：共享内存树形归约（`Reduce Sum` 面试必考题）
+
+> **难度**：⭐⭐☆☆☆ ｜ **核心技能**：Tree Reduction、Warp Divergence、Block-to-Grid 两阶段归约  
+> **与 AI Infra / 面试联系**：Softmax、RMSNorm、LayerNorm、Loss 计算全部建立在 **并行归约（Reduction）** 之上，是 CUDA 面试第一高频手写题。
+
+---
+
+## 1. 学习目标
+- 独立手写无 bug 的 **Shared Memory Tree Reduction**；
+- 亲手量化 **跨步折半（严重分支发散）** vs **顺序寻址（消除 Warp Divergence & Bank Conflict）** 的性能差异。
+
+## 2. 前置环境与编译命令
+```bash
+nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab06
+./lab06
+ncu --set full -k regex:reduce --launch-skip 2 --launch-count 2 -o lab06_ncu ./lab06
+```
+
+## 3. 目录结构与接口契约
+```text
+lab06_tree_reduce/
+├── README.md
+└── main.cu
+```
+- `v1`（跨步，发散严重）：`for (int s = 1; s < blockDim.x; s *= 2) { if (tid % (2*s) == 0) smem[tid] += smem[tid + s]; __syncthreads(); }`
+- `v2`（顺序寻址，推荐）：`for (int s = blockDim.x / 2; s > 0; s >>= 1) { if (tid < s) smem[tid] += smem[tid + s]; __syncthreads(); }`
+- 每个 Block 的部分和 `smem[0]` 写到 `block_sums[blockIdx.x]`（或 `atomicAdd` 汇总）。
+
+## 4. 分步任务与测试用例
+- [ ] 实现 `v1` 和 `v2`，**注意 CPU 参考值用 `double` 累加**（避免大数组 FP32 累加精度损失误判！）；
+- [ ] 额外优化（可选 `v3`）：每个线程先在 Global Memory 读 2 个元素相加再进 `smem`（消除“一半线程搬进来啥也不干”的浪费）；
+- [ ] 测试 `N = 1, 255, 256, 257, (1 << 24)`；
+- [ ] 用 `CUDA Event` 测耗时与有效带宽 `GB/s`（`N * 4 / time_s / 1e9`）。
+
+## 5. 预期输出样例
+```text
+[PASS] reduce_v1 (divergent)  : X.XX ms (XXX GB/s) rel_err=X.XXe-07
+[PASS] reduce_v2 (sequential) : X.XX ms (XXX GB/s) rel_err=X.XXe-07
+[PASS] reduce_v3 (first_add)  : X.XX ms (XXX GB/s) rel_err=X.XXe-07
+```
+
+## 6. 故意踩坑 / 常见报错对照
+1. **越界线程没往 `smem[tid]` 填 `0.0f`**：当 `N` 不是 `BLOCK` 倍数时，末尾未初始化的 Shared Memory 垃圾值会被加进总和！
+2. **用 `float` 做 CPU 串行累加参考**：`1 << 24` 个数累加时 FP32 会丢低位精度，导致误以为 GPU 算错了（要用 `double`）。
+3. **只靠 `v1` 的 `tid % (2*s)`**：取模指令本身开销极高 + Warp 发散严重。
+
+## 7. 观察与思考题（面试高频）
+1. `v1` 里为什么 `if (tid % (2*s) == 0)` 会让同一个 Warp 内部严重发散？`v2` 的 `if (tid < s)` 怎么缓解了这个问题？
+2. `v2` 的 `for` 循环中，当 `s <= 16`（只剩 1 个 Warp 在干活）时，继续调用 `__syncthreads()` 有什么浪费？下一题 `Lab 07` 会怎么干掉它？
+3. 在 `ncu` 中查看 `v1` vs `v2` 的 **`Branch Efficiency`** 和 **`smsp__sass_average_branch_targets_threads_uniform.pct`**。
+
+## 8. 本地实验记录
+- `v1` / `v2` / `v3` 耗时与带宽：`____` / `____` / `____`
+- `ncu` 关键差异：`________`

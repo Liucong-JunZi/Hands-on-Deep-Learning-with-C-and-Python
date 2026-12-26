@@ -1,0 +1,51 @@
+# Lab 11：CUDA Stream 多流流水线（计算与拷贝重叠）
+
+> **难度**：⭐⭐⭐☆☆ ｜ **核心技能**：`cudaStream_t`、`cudaMemcpyAsync`、H2D/Compute/D2H 重叠、`nsys` 时间线  
+> **与 AI Infra / 面试联系**：**多卡 NCCL 计算与通信重叠**、**多级 KV Cache 预取（DRAM → HBM）** 的底层机制全是 CUDA Stream！
+
+---
+
+## 1. 学习目标
+- 学会创建与销毁非默认 `cudaStream_t`；
+- 亲眼在 **`nsys`** 时间线上看到 **上一块的 Kernel 与下一块的 H2D/D2H 拷贝并行重叠**。
+
+## 2. 前置环境与编译命令
+```bash
+nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab11
+nsys profile -t cuda,nvtx,osrt -o lab11_report ./lab11
+# 把 lab11_report.nsys-rep 下载到本地用 Nsight Systems GUI 打开看时间线！
+```
+
+## 3. 目录结构与接口契约
+```text
+lab11_streams/
+├── README.md
+└── main.cu
+```
+把 `N = 1 << 26` 个 float 切成 `K = 4` 个 chunk，使用：
+- **Pinned Memory**（必须！普通 `malloc` 无法真异步重叠，见 Lab 04）
+- 写一个计算稍微重一点的 kernel（例如对每个元素做 50 次 `sinf/cosf/fmaf`），让计算耗时与 H2D 拷贝耗时**数量级接近**，重叠效果最明显！
+
+## 4. 分步任务与测试用例
+- [ ] 实现 **版本 A（单默认流串行）**：`H2D(all) → Kernel(all) → D2H(all)`；
+- [ ] 实现 **版本 B（4 条流流水线）**：循环 `for (int i = 0; i < K; ++i)` 分别在 `streams[i]` 上发起 `cudaMemcpyAsync(H2D) → kernel<<<..., streams[i]>>> → cudaMemcpyAsync(D2H)`；
+- [ ] 用 **NVTX** 给两个版本分别打点（`nvtxRangePushA("serial")` / `nvtxRangePushA("pipelined")`）；
+- [ ] 验证两种方式结果一致，并对比总耗时。
+
+## 5. 预期输出样例
+```text
+[PASS] serial    (1 stream) : XX.XX ms
+[PASS] pipelined (4 streams): XX.XX ms (speedup X.XXx)
+```
+
+## 6. 故意踩坑 / 常见报错对照
+1. **用了普通 `malloc` 而不是 `cudaHostAlloc`**：虽然写了 `cudaMemcpyAsync`，但底层会自动退化成同步拷贝，在 `nsys` 里完全没有重叠！
+2. **默认流隐式同步**：如果中间混用默认流（`stream = 0`），会把其他非默认流全部卡住！（可了解 `--default-stream per-thread`。）
+
+## 7. 观察与思考题（面试高频）
+1. 为什么在 `nsys` 里，版本 B 确实出现了 **H2D 与 Kernel 重叠**，甚至能看到 **H2D 和 D2H 同时进行**？（现代 GPU 有独立 Copy Engine！）
+2. 迁移到 LLM 推理：如果想让 **AllReduce 通信** 和 **下一层计算** 重叠，应该怎么安排 Stream 和 `cudaEventWait`？
+
+## 8. 本地实验记录
+- `serial` vs `pipelined`：`____ ms` vs `____ ms`
+- `nsys` 是否观察到重叠：`____`

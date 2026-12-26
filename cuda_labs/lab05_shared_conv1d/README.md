@@ -1,0 +1,57 @@
+# Lab 05：`__shared__` + `__syncthreads()` 分块一维卷积
+
+> **难度**：⭐⭐☆☆☆ ｜ **核心技能**：Shared Memory、Halo 边界、`__syncthreads()`、Race Condition  
+> **与 AI Infra / 面试联系**：任何需要邻居数据复用的算子（Conv / Attention Tiling / Stencil）都靠 Shared Memory 减少重复 HBM 读取。
+
+---
+
+## 1. 学习目标
+- 掌握 **Shared Memory（片上共享内存）** 搬运与 **Halo（左右光环边界）** 处理；
+- 亲眼看到删掉 `__syncthreads()` 会导致什么灾难性的竞态条件（Race Condition）。
+
+## 2. 前置环境与编译命令
+```bash
+nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab05
+./lab05
+compute-sanitizer --tool racecheck ./lab05
+```
+
+## 3. 目录结构与接口契约
+```text
+lab05_shared_conv1d/
+├── README.md
+└── main.cu
+```
+半径 `R = 3`（核大小 `2*R + 1 = 7`）：
+```cpp
+__global__ void conv1d_naive(const float* in, const float* w, float* out, int n);
+__global__ void conv1d_smem (const float* in, const float* w, float* out, int n);
+```
+`__shared__ float tile[BLOCK + 2 * R];`（`BLOCK = 256`）
+
+## 4. 分步任务与测试用例
+- [ ] 实现 `conv1d_naive`（直接从 Global Memory 读 7 个元素）作为基线；
+- [ ] 实现 `conv1d_smem`（每个 Block 先搬中心 `BLOCK` 个元素 + 左右各 `R` 个 Halo 元素进 `tile`，超出 `[0, n)` 补 `0`，再 `__syncthreads()`，最后只读 `tile` 计算）；
+- [ ] 校验 `n = 1, 7, 256, 257, 1000003`（含随机数/负数），`max_diff < 1e-5`；
+- [ ] **对照实验**：临时注释掉 `__syncthreads()` 跑 10 次，再用 `compute-sanitizer --tool racecheck` 检查！
+
+## 5. 预期输出样例
+```text
+[PASS] conv1d_naive  n=1000003  max_diff=0.000000e+00  time=X.XXX ms
+[PASS] conv1d_smem   n=1000003  max_diff=0.000000e+00  time=X.XXX ms (speedup X.XXx)
+```
+
+## 6. 故意踩坑 / 常见报错对照
+1. **Halo 边界越界**：`idx - R < 0` 或 `idx + R >= n` 必须补 `0.0f`（否则越界读非法地址）。
+2. **把 `__syncthreads()` 放进 `if (idx < n)` 里**：**致命死锁/UB！** `__syncthreads()` 必须由同一个 Block 里的**所有线程**共同到达。
+3. **误以为 `__syncthreads()` 能跨 Block 同步**：它只同步**同一个 Block 内**的线程！
+
+## 7. 观察与思考题（面试高频）
+1. 在半径 `R = 3` 时，`conv1d_naive` 每个输出元素发几次 Global Memory 读？`conv1d_smem` 平均发几次？
+2. 如果 `R` 很大（比如 64），Shared Memory 大小不够怎么办？
+3. 为什么 `nvcc` 下 **`compute-sanitizer --tool racecheck`** 是排查 `__shared__` 同步 bug 的神器？
+
+## 8. 本地实验记录
+- `conv1d_naive` vs `conv1d_smem`：`____ ms` vs `____ ms`
+- 删掉 `__syncthreads()` 后是否复现错误：`____`
+- `racecheck` 输出摘要：`________`
