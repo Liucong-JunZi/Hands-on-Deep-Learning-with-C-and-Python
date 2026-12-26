@@ -16,35 +16,37 @@
 nvidia-smi --query-gpu=name,compute_cap --format=csv
 
 # 编译并运行（把 sm_75 换成你的显卡算力）
-nvcc -O2 -std=c++17 -arch=sm_75 -lineinfo main.cu -o lab01
+# nvcc 会自动把 .cu 交给 GPU 编译器、把 .cpp 交给 g++，最后链接在一起
+nvcc -O2 -std=c++17 -arch=sm_75 -lineinfo vec_add.cu main.cpp -o lab01
 ./lab01
 
 # 必做内存越界检查
 compute-sanitizer ./lab01
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（大项目标准三文件拆分）
 ```text
 lab01_runtime_vec_add/
 ├── README.md
-└── main.cu        # 包含 kernel 定义 + Host 启动 + 边界测试 + max_diff 对拍
+├── vec_add.h      # 纯 C++ 声明：暴露 Host 侧启动函数（不出现 <<<...>>> 或 __global__）
+├── vec_add.cu     # CUDA 实现：__global__ vec_add kernel + launch_vec_add(...)
+└── main.cpp       # 纯 C++ 入口：构造边界数据、调用 launch_vec_add、对拍 max_diff
 ```
-Kernel 精确签名：
+`vec_add.h` 声明（`main.cpp` 只 `#include "vec_add.h"`，不用懂 CUDA 语法）：
 ```cpp
-__global__ void vec_add(const float* a, const float* b, float* c, int n);
+#pragma once
+void launch_vec_add(const float* h_a, const float* h_b, float* h_c, int n);
 ```
-启动配置：
+`vec_add.cu` 内部实现：
 ```cpp
-int block = 256;
-int grid  = (n + block - 1) / block;
-vec_add<<<grid, block>>>(d_a, d_b, d_c, n);
-CUDA_CHECK(cudaGetLastError());
+__global__ void vec_add_kernel(const float* a, const float* b, float* c, int n);
+// 在 launch_vec_add 里完成：cudaMalloc → cudaMemcpy(H2D) → <<<grid, block>>> → cudaGetLastError → cudaDeviceSynchronize → cudaMemcpy(D2H) → cudaFree
 ```
 
 ## 4. 分步任务与测试用例
 - [ ] 实现 `CUDA_CHECK(call)` 宏（打印文件名、行号、`cudaGetErrorString(err)` 并退出）；
-- [ ] 实现 `vec_add` kernel（必写 `if (idx < n)` 越界保护）；
-- [ ] `main()` 完成：`cudaMalloc` → `cudaMemcpy(H2D)` → `vec_add<<<grid, block>>>` → `cudaGetLastError()` → `cudaDeviceSynchronize()` → `cudaMemcpy(D2H)` → `cudaFree`；
+- [ ] `vec_add.cu` 实现 `vec_add_kernel`（必写 `if (idx < n)`）和 `launch_vec_add`（`cudaMalloc` → `cudaMemcpy(H2D)` → `vec_add_kernel<<<grid, block>>>` → `cudaGetLastError()` → `cudaDeviceSynchronize()` → `cudaMemcpy(D2H)` → `cudaFree`）；
+- [ ] `main.cpp` 只 `#include "vec_add.h"`，构造数据、调用 `launch_vec_add` 并与 CPU 对拍；
 - [ ] **防假通过测试数据**：不要全填 `1.0f + 2.0f`！请用随索引变化且含负数/小数的输入（如 `a[i] = sinf(i)`, `b[i] = -0.5f * (i % 13)`）；
 - [ ] 覆盖至少 **4 组边界规模**：`N = 1`、`N = 256`、`N = 257`、`N = 1000003`；
 - [ ] 与 CPU 参考结果逐元素比对，输出 `max_abs_diff`。
