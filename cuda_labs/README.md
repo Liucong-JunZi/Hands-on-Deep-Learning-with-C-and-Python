@@ -1,7 +1,7 @@
-# CUDA 实战实验手册（15 Labs · 纯 Runtime API 版）
+# AI Infra 实战实验手册（25 Labs · 从 CUDA 到求职闭环）
 
-> 按真实系统课程标准编写：全部基于工业界主流 **CUDA Runtime API (`cuda_runtime.h`)**，每个 Lab 均含 **学习目标 → 前置编译命令 → 接口契约 → 边界测试用例 → 预期输出 → 故意踩坑 → 面试思考题 → 实验记录**。
-> 建议在 Colab / NVIDIA GPU 服务器上按顺序刷；每做完 1 个，在本地目录提交你的 `.cu` / `.py` 和 `nsys` / `ncu` 报告。
+> 前 15 题为纯 **CUDA Runtime API (`cuda_runtime.h`)** 实战；后 10 题基于 **44 条全国真实 AI Infra JD** 覆盖 **Triton / 量化 / PagedAttention / SGLang Radix / Continuous Batching / TP+NCCL / MoE+EP / P/D 分离 / 简历模拟面试**。
+> 每个 Lab 均含 **学习目标 → 公式与手算例 → 运行命令 → 接口契约 → 任务与测试 → 思考题 → 实验记录**。
 
 ---
 
@@ -10,9 +10,9 @@
 ### 第一阶段：CUDA Runtime 语法、内存与启动模型
 | # | 实验题目 | 难度 | 核心技能 |
 |---|---|---|---|
-| 01 | [Runtime API 最小闭环（`vec_add` + `CUDA_CHECK`）](lab01_runtime_vec_add/README.md) | ⭐☆☆☆☆ | `cudaMalloc` · `<<<grid, block>>>` · `CUDA_CHECK` |
-| 02 | [Runtime API 与一维 / 二维线程索引](lab02_indexing/README.md) | ⭐☆☆☆☆ | `dim3` · 2D 索引 · 越界保护 |
-| 03 | [Grid-Stride Loop（任意大规模数据）](lab03_grid_stride/README.md) | ⭐☆☆☆☆ | Grid-Stride · SM 数量 |
+| 01 | [Runtime API 最小闭环（`vec_add` + `CUDA_CHECK`）](lab01_runtime_vec_add/README.md) | ⭐☆☆☆☆ | `cudaMalloc` · `<<<grid, block>>>` · ✅ 已完成 |
+| 02 | [Runtime API 与一维 / 二维线程索引](lab02_indexing/README.md) | ⭐☆☆☆☆ | `dim3` · FMA · 越界保护 · ✅ 已完成 |
+| 03 | [Grid-Stride Loop（任意大规模数据）](lab03_grid_stride/README.md) | ⭐☆☆☆☆ | Grid-Stride · T4 实测 · ✅ 已完成 |
 | 04 | [Pinned Memory + 异步拷贝 + CUDA Event](lab04_pinned_event/README.md) | ⭐⭐☆☆☆ | `cudaHostAlloc` · DMA · 精准计时 |
 
 ### 第二阶段：共享内存、Warp 与访存优化
@@ -31,12 +31,38 @@
 | 11 | [CUDA Stream 多流流水线](lab11_streams/README.md) | ⭐⭐⭐☆☆ | 异步重叠 · `nsys` 时间线 |
 | 12 | [CUDA Graph 手动捕获与重放](lab12_cuda_graph/README.md) | ⭐⭐⭐☆☆ | Capture/Replay · 消除空泡 |
 
-### 第四阶段：LLM 推理必考算子 + 简历级调优报告
+### 第四阶段：LLM 推理必考 CUDA 算子 + 调优报告
 | # | 实验题目 | 难度 | 核心技能 |
 |---|---|---|---|
 | 13 | [Online Softmax（FlashAttention 核心）](lab13_online_softmax/README.md) | ⭐⭐⭐⭐☆ | Online `(m, d)` · 防溢出 |
 | 14 | [Fused `Add + RMSNorm`](lab14_fused_add_rmsnorm/README.md) | ⭐⭐⭐⭐☆ | 融合 · `half2` · 接入 `dzyy-vllm` |
 | 15 | [完整性能调优报告（可直接写进简历）](lab15_perf_report/README.md) | ⭐⭐⭐⭐⭐ | `nsys` · `ncu` · Roofline |
+
+### 第五阶段：Triton 与低精度量化（JD 高频）
+| # | 实验题目 | 难度 | 核心技能 |
+|---|---|---|---|
+| 16 | [Triton 手写 `Add + RMSNorm`](lab16_triton_rmsnorm/README.md) | ⭐⭐⭐☆☆ | `@triton.jit` · 三方对比 (23% JD) |
+| 17 | [Triton 分块 `GEMM` 与 `@triton.autotune`](lab17_triton_autotune_gemm/README.md) | ⭐⭐⭐⭐☆ | Tiling · `num_warps/stages` |
+| 18 | [模型量化（INT8 / W4A16 / FP8 / KV 量化）](lab18_quant_int8_fp8/README.md) | ⭐⭐⭐☆☆ | Outlier · RMSE/Cosine (39% JD) |
+
+### 第六阶段：LLM 推理引擎核心（vLLM & SGLang）
+| # | 实验题目 | 难度 | 核心技能 |
+|---|---|---|---|
+| 19 | [手写迷你 `PagedAttention` 块表管理器](lab19_kv_cache_paged/README.md) | ⭐⭐⭐☆☆ | Block Table · 碎片率 (36–50% JD) |
+| 20 | [Prefix Caching：`vLLM` Hash vs `SGLang` Radix](lab20_prefix_radix/README.md) | ⭐⭐⭐☆☆ | Radix Tree · 命中率 (43% JD) |
+| 21 | [Continuous Batching 与 Chunked Prefill 仿真](lab21_continuous_batching/README.md) | ⭐⭐⭐☆☆ | 调度 · TTFT/TPOT (61% JD) |
+
+### 第七阶段：分布式、多卡、MoE 与生产架构
+| # | 实验题目 | 难度 | 核心技能 |
+|---|---|---|---|
+| 22 | [Megatron TP 切分与 `NCCL` 通信估算](lab22_tp_nccl_sim/README.md) | ⭐⭐⭐⭐☆ | Column/Row · Ring AllReduce (23% JD) |
+| 23 | [MoE Top-K Router 与 Expert Parallel（EP）](lab23_moe_ep_router/README.md) | ⭐⭐⭐⭐☆ | All-to-All · 负载倾斜 (34% JD) |
+| 24 | [系统设计：P/D 分离与多级 KV Cache](lab24_pd_disagg_design/README.md) | ⭐⭐⭐⭐☆ | HBM→DRAM→NVMe · RDMA (16% JD) |
+
+### 第八阶段：求职闭环
+| # | 实验题目 | 难度 | 核心技能 |
+|---|---|---|---|
+| 25 | [AI Infra 定向简历 + 10 道模拟深挖拷问](lab25_resume_and_mock/README.md) | ⭐⭐⭐⭐⭐ | STAR 量化 · 27 届本科投递闭环 |
 
 ---
 
