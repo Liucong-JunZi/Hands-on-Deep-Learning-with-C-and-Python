@@ -1,39 +1,10 @@
-# `mini-kv-engine`：一个项目记住全部 ~39 个 CUDA Runtime API + ~10 个 Kernel 原语
+# `mini_kv_engine`（小白友好拆分版：3 个 60 行小台阶 + 1 页进阶备忘）
 
-> **目的**：不再死背枯燥的 API 手册！把全部高频 + 进阶 CUDA API 串成一条真实的故事线：  
-> **选卡体检 → 开 KV 池 → 清零搬运 → 建流开算（含 10 个 Kernel 原语）→ Event 掐表 → 录成 CUDA Graph → 进阶 IPC / P2P / 外部信号量**
+> **设计原则**：每个 `.cu` 只讲 **1 个主题**、大约 **60 行**、独立编译运行；去掉所有妨碍阅读的高手缩写（用 `% 32` 和 `/ 32` 代替位运算，不堆 `__restrict__` / `__forceinline__` / `#pragma unroll`）。
 
-## 目录结构（标准三文件）
-```text
-mini_kv_engine/
-├── README.md     # API 记忆地图（打勾自检）
-├── engine.h      # 纯 C++ 声明
-├── engine.cu     # CUDA 实现（带 7 个阶段的清晰 TODO 注释 + Kernel 内置原语）
-└── main.cpp      # 测试入口：跑通单步 Decode 对比 Eager vs CUDA Graph
-```
-
-## 编译与运行（Colab T4：`sm_75`）
-```bash
-nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo engine.cu main.cpp -o mini_kv_engine
-./mini_kv_engine
-compute-sanitizer ./mini_kv_engine
-```
-
-## 完整 API 打卡地图
-
-### Host 端：9 类 ~39 个 Runtime API
-- **① 设备/错误/同步（6）**：`cudaSetDevice` · `cudaGetDeviceProperties` · `cudaOccupancyMaxPotentialBlockSize` · `cudaGetLastError` · `cudaGetErrorString` · `cudaDeviceSynchronize`
-- **② 显存管理（7）**：`cudaMalloc` / `cudaFree` · `cudaHostAlloc` / `cudaFreeHost` · `cudaMallocManaged` · `cudaMallocAsync` / `cudaFreeAsync`
-- **③ 拷贝与清零（4）**：`cudaMemcpy` / `cudaMemcpyAsync` · `cudaMemset` / `cudaMemsetAsync`
-- **④ 流与并发（4）**：`cudaStreamCreate` / `cudaStreamDestroy` / `cudaStreamSynchronize` / `cudaStreamWaitEvent`
-- **⑤ 计时 Event（5）**：`cudaEventCreate` / `cudaEventRecord` / `cudaEventSynchronize` / `cudaEventElapsedTime` / `cudaEventDestroy`
-- **⑥ CUDA Graph（6）**：`cudaStreamBeginCapture` / `cudaStreamEndCapture` / `cudaGraphInstantiate` / `cudaGraphLaunch` / `cudaGraphDestroy` / `cudaGraphExecDestroy`
-- **⑦ 进阶底层/属性（1）**：`cudaFuncSetAttribute`（调整 Shared Mem / L1 切分）
-- **⑧ 进阶跨进程 IPC（3，多进程可选）**：`cudaIpcGetMemHandle` / `cudaIpcOpenMemHandle` / `cudaIpcCloseMemHandle`
-- **⑨ 进阶多卡 P2P & 外部信号量（5，多卡/异构可选）**：`cudaDeviceEnablePeerAccess` · `cudaMemcpyPeerAsync` · `cudaImportExternalSemaphore` · `cudaSignalExternalSemaphoresAsync` · `cudaWaitExternalSemaphoresAsync`
-
-### Device 端：~10 个 Kernel 内置原语
-- **同步与 Warp 通信（3）**：`__syncthreads()` · `__shfl_down_sync()` · `__shfl_xor_sync()`
-- **原子操作（3）**：`atomicAdd()` · `atomicMin()` · `atomicCAS()`
-- **高速数学（3）**：`rsqrtf()` · `fmaxf()` · `__expf()`
-- **访存/修饰符**：`__shared__` · `__restrict__` · `__forceinline__`
+| 顺序 | 文件 | 只学这一件事 | 编译运行（Colab T4：`sm_75`） |
+|---|---|---|---|
+| 1 | [01_memory_and_timing.cu](01_memory_and_timing.cu) | **显存管理 + `cudaEvent` 计时**（直接衔接 `Lab 04`） | `nvcc -O2 -arch=sm_75 01_memory_and_timing.cu -o demo01 && ./demo01` |
+| 2 | [02_kernel_primitives.cu](02_kernel_primitives.cu) | **Kernel 内置原语**（`__shared__` / `__syncthreads` / Warp Shuffle / 3 个原子 / 3 个数学函数） | `nvcc -O2 -arch=sm_75 02_kernel_primitives.cu -o demo02 && ./demo02` |
+| 3 | [03_streams_and_graph.cu](03_streams_and_graph.cu) | **多流接力 + CUDA Graph 加速** | `nvcc -O2 -arch=sm_75 03_streams_and_graph.cu -o demo03 && ./demo03` |
+| 4 | [ADVANCED_APIS.md](ADVANCED_APIS.md) | 只看不写：IPC / 多卡 P2P / 外部信号量 / 属性控制 | 查字典用，不干扰主线 |
