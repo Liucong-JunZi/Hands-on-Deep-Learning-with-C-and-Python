@@ -3,6 +3,8 @@
 > 前 15 题为纯 **CUDA Runtime API (`cuda_runtime.h`)** 实战；后 10 题基于 **44 条全国真实 AI Infra JD** 覆盖 **Triton / 量化 / PagedAttention / SGLang Radix / Continuous Batching / TP+NCCL / MoE+EP / P/D 分离 / 简历模拟面试**。
 > 每个 Lab 均含 **学习目标 → 公式与手算例 → 运行命令 → 接口契约 → 任务与测试 → 思考题 → 实验记录**。
 
+> **速通背诵项目**：想一次性把全部 ~39 个 CUDA Runtime API + ~10 个 Kernel 内置原语串起来记住，先看 [mini_kv_engine/](mini_kv_engine/README.md)！
+
 ---
 
 ## 实验索引
