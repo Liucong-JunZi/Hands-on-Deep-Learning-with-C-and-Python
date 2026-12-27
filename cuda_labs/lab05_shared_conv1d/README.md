@@ -9,6 +9,14 @@
 - 掌握 **Shared Memory（片上共享内存）** 搬运与 **Halo（左右光环边界）** 处理；
 - 亲眼看到删掉 `__syncthreads()` 会导致什么灾难性的竞态条件（Race Condition）。
 
+## 算子公式与手算例子
+$$\text{out}[i] = \sum_{k=-R}^{R} \text{in}[i + k] \cdot w[k + R] \quad (R = 3,\; \text{越界补 } 0)$$
+- 简化手算例（设 `R = 1`）：`in = [1, 2, 3, 4]`, `w = [1, 0, -1]`
+  - `out[0] = 0*1 + 1*0 + 2*(-1) = -2`
+  - `out[1] = 1*1 + 2*0 + 3*(-1) = -2`
+  - `out[2] = 2*1 + 3*0 + 4*(-1) = -2`
+  - `out[3] = 3*1 + 4*0 + 0*(-1) = 3`
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo conv1d.cu main.cpp -o lab05

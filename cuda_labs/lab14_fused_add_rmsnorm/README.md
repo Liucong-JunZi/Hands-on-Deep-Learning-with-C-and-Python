@@ -9,6 +9,12 @@
 - 自己从零实现并优化 **`residual += x; x = rmsnorm(residual, weight, eps)`** 原地融合 kernel；
 - 用 `torch.utils.cpp_extension.load_inline`（或 `pybind11`）接入 PyTorch，并与 Eager 实现做精度/带宽/端到端对比。
 
+## 算子公式与手算例子
+$$r = \text{residual} + x, \qquad y = \frac{r}{\sqrt{\frac{1}{H}\sum_{j=0}^{H-1} r_j^2 + \varepsilon}} \odot w$$
+- **手算例**（`H = 2, eps = 0`）：`x = [1, 2]`, `residual = [2, 2]`, `w = [1, 0.5]`
+  - `r = [3, 4]` → 均方 = $(9 + 16)/2 = 12.5$ → $\text{rms} = \sqrt{12.5} \approx 3.5355$
+  - `y = [3/3.5355 * 1, 4/3.5355 * 0.5] ≈ [0.8485, 0.5657]`（原地写回 `x` 和 `residual`）
+
 ## 2. 前置环境与编译命令
 ```bash
 # 运行 Python 验证 + 基准测试（确保装了 torch + nvcc）

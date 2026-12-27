@@ -9,6 +9,16 @@
 - 掌握 **Grid-Stride Loop** 写法，让固定数量的 Block 处理任意大小 `N` 的数组；
 - 学会用 `cudaGetDeviceProperties` 查询当前 GPU 的 `multiProcessorCount`（SM 数量）。
 
+## 算子公式与手算例子
+- **算子**：$c_i = a_i + b_i$（同 Lab 01）
+- **线程映射公式**（`stride = blockDim.x * gridDim.x`）：
+  $$i = \text{idx},\; \text{idx} + \text{stride},\; \text{idx} + 2\cdot\text{stride},\; \dots < n$$
+- **手算例**：设 `n = 10`, 总线程数 `stride = 4`：
+  - `idx = 0` 处理 `i = 0, 4, 8`
+  - `idx = 1` 处理 `i = 1, 5, 9`
+  - `idx = 2` 处理 `i = 2, 6`
+  - `idx = 3` 处理 `i = 3, 7`
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo grid_stride.cu main.cpp -o lab03

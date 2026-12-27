@@ -9,6 +9,13 @@
 - 独立手写无 bug 的 **Shared Memory Tree Reduction**；
 - 亲手量化 **跨步折半（严重分支发散）** vs **顺序寻址（消除 Warp Divergence & Bank Conflict）** 的性能差异。
 
+## 算子公式与手算例子
+$$s = \sum_{i=0}^{n-1} x_i$$
+- **手算例（树形归约）**：`x = [1, 2, 3, 4, 5, 6, 7, 8]`（`BLOCK = 8`）
+  - 步 1（`stride=4`）：`[1+5, 2+6, 3+7, 4+8] = [6, 8, 10, 12]`
+  - 步 2（`stride=2`）：`[6+10, 8+12] = [16, 20]`
+  - 步 3（`stride=1`）：`[16+20] = [36]`
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo reduce.cu main.cpp -o lab06

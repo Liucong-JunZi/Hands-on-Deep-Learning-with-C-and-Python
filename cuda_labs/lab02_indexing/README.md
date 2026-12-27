@@ -10,6 +10,12 @@
 - 熟练编写 **1D 向量算子（AXPY）** 与 **2D 矩阵加法**；
 - 养成“**任何 kernel 第一反应先写越界保护**”的工程习惯。
 
+## 算子公式与手算例子
+1. **1D AXPY**：$y_i = a \cdot x_i + b$
+   - 例：`a = 2, b = -1`, `x = [1, 3, 5]` → `y = [1, 5, 9]`
+2. **2D 矩阵加法**（行主序下标 `idx = r * cols + c`）：$C_{r,c} = A_{r,c} + B_{r,c}$
+   - 例：$\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix} + \begin{bmatrix}10 & 20\\30 & 40\end{bmatrix} = \begin{bmatrix}11 & 22\\33 & 44\end{bmatrix}$
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O2 -std=c++17 -arch=sm_75 -lineinfo indexing.cu main.cpp -o lab02

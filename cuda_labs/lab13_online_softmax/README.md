@@ -10,6 +10,14 @@
 - 独立推导并写对两个分块的 Online 合并公式：
   $$m_{new} = \max(m_a, m_b), \quad d_{new} = d_a \cdot e^{m_a - m_{new}} + d_b \cdot e^{m_b - m_{new}}$$
 
+## 算子公式与手算例子
+$$\text{softmax}(x)_i = \frac{e^{x_i - m}}{\sum_j e^{x_j - m}}, \quad m = \max_j x_j$$
+- **Online 合并公式**（两块 `(m_a, d_a)` 和 `(m_b, d_b)`）：
+  $$m_{new} = \max(m_a, m_b), \quad d_{new} = d_a e^{m_a - m_{new}} + d_b e^{m_b - m_{new}}$$
+- **手算例**：`x = [1, 3]`，左块 `(m_a=1, d_a=1)`，右块 `(m_b=3, d_b=1)`：
+  - $m_{new} = 3$，$d_{new} = 1 \cdot e^{1-3} + 1 \cdot e^{3-3} = e^{-2} + 1 \approx 1.1353$
+  - 输出：$[e^{-2}/1.1353,\; 1/1.1353] \approx [0.1192,\; 0.8808]$（和为 `1.0`！）
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo softmax.cu main.cpp -o lab13

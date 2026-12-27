@@ -9,6 +9,11 @@
 - 量化全局内存 `atomicAdd` 在**高竞争场景**下的性能灾难；
 - 学会用 **Block 级 Shared Memory 私有化**把全局原子冲突降低几个数量级。
 
+## 算子公式与手算例子
+$$\text{hist}[b] = \sum_{i=0}^{n-1} \mathbb{1}(\text{data}[i] == b), \quad b \in [0, 255]$$
+- **手算例**：`data = [2, 5, 2, 2, 5, 0]`
+  - 输出：`hist[0] = 1, hist[2] = 3, hist[5] = 2`，其余全 `0`（所有桶之和 = `n = 6`）。
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo histogram.cu main.cpp -o lab10

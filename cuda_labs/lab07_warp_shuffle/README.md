@@ -9,6 +9,13 @@
 - 理解 **Warp Shuffle** 如何让同一 Warp 内 32 个线程**直接通过寄存器交换数据**（不走 Shared Memory、不要 `__syncthreads()`）；
 - 手写可复用的 `warp_reduce_sum` 与 `block_reduce_sum`。
 
+## 算子公式与手算例子
+$$\text{lane } i \leftarrow \text{lane } i + \text{lane } (i + \text{offset}), \quad \text{offset} = 16, 8, 4, 2, 1$$
+- **手算例（简化成 4 线程）**：`val = [3, 1, 4, 2]`
+  - `offset = 2`：`lane 0 = 3+4 = 7`，`lane 1 = 1+2 = 3`
+  - `offset = 1`：`lane 0 = 7+3 = 10`（`lane 0` 拿到总和 `10`！）
+- 同样把 `+` 换成 `fmaxf` 就得到 `warp_reduce_max`：`max([3,1,4,2]) = 4`。
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo warp_reduce.cu main.cpp -o lab07

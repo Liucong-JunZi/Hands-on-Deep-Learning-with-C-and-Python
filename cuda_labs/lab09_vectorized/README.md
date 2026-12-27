@@ -9,6 +9,12 @@
 - 用 **`float4`（一次读写 16 字节，对应 PTX `ld.global.v4.f32`）** 改造 `vec_add`；
 - 正确处理末尾 **非 4 倍数** 的 tail 元素，并验证地址对齐要求。
 
+## 算子公式与手算例子
+$$c_i = a_i + b_i, \quad \text{按 4 个元素打包成 } \text{float4 } (x, y, z, w)$$
+- **手算例**（`n = 6` → `vec_n = 6 / 4 = 1` 个 `float4`，剩 `tail = 2` 个标量）：
+  - `float4` 处理索引 `[0, 1, 2, 3]`（1 条 16B `ld.global.v4.f32` 指令！）
+  - `tail` 循环处理索引 `[4, 5]`（2 个普通 `float`）
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo vec_add_vec4.cu main.cpp -o lab09

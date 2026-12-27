@@ -9,6 +9,13 @@
 - 用 **CUDA C++ API** 亲手完成 `BeginCapture → EndCapture → Instantiate → Launch` 全流程；
 - 亲眼在 **`nsys`** 时间线上对比“普通循环 Launch 的大片空白” vs “CUDA Graph Replay 的紧贴执行”。
 
+## 算子公式与手算例子
+- 连续执行 `M = 50` 次小 kernel（如 `axpy`）：$y = f_M(\cdots f_2(f_1(x)))$
+- **手算对比**：
+  - 设单次 GPU 计算仅 `2 µs`，CPU 单次 launch 开销 `8 µs`；
+  - **Eager 循环**：`50 × 10 µs ≈ 500 µs`（大部分是空白间隙！）
+  - **CUDA Graph Replay**：`1 次 cudaGraphLaunch (~9 µs) + 50 × 2 µs ≈ 109 µs`（**~4.5× 提速**）。
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo graph_demo.cu main.cpp -o lab12

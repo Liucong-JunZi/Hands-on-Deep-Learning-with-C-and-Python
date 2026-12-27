@@ -9,6 +9,14 @@
 - 学会创建与销毁非默认 `cudaStream_t`；
 - 亲眼在 **`nsys`** 时间线上看到 **上一块的 Kernel 与下一块的 H2D/D2H 拷贝并行重叠**。
 
+## 算子公式与手算例子
+- **切块流水线公式**：总数组 `N` 切成 `K = 4` 块，每块大小 `chunk = ceil(N / K)`；
+  - 串行总耗时 ≈ $\sum T_{H2D} + \sum T_{Kernel} + \sum T_{D2H}$
+  - 流水线理想耗时 ≈ $T_{H2D}^{(0)} + K \cdot \max(T_{H2D}, T_{Kernel}, T_{D2H}) + T_{D2H}^{(K-1)}$
+- **手算例**：每块 `H2D=2ms, Kernel=2ms, D2H=2ms`（`K=4`）：
+  - 串行：`4 * 6 = 24 ms`
+  - 理想流水线：约 `12 ms`（重叠接近 **2× 加速**！）
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo pipeline.cu main.cpp -o lab11

@@ -9,6 +9,12 @@
 - 亲眼在 `ncu` 里看到 **Global Memory 非合并写** 和 **32-way Shared Memory Bank Conflict**；
 - 学会用 **`__shared__ float tile[32][33];`** 一行改动彻底消除 Bank Conflict！
 
+## 算子公式与手算例子
+$$B[c \cdot \text{rows} + r] = A[r \cdot \text{cols} + c] \quad (B = A^T)$$
+- **手算例**（`2×3` 转置成 `3×2`）：
+  $$A = \begin{bmatrix}1 & 2 & 3\\4 & 5 & 6\end{bmatrix} \implies B = \begin{bmatrix}1 & 4\\2 & 5\\3 & 6\end{bmatrix}$$
+- **有效带宽公式**：`2 * rows * cols * 4 / time_s / 1e9`（读 1 次 + 写 1 次）
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo transpose.cu main.cpp -o lab08

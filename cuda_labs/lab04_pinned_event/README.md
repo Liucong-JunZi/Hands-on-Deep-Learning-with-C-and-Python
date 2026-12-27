@@ -9,6 +9,12 @@
 - 理解 **Pageable Memory（普通 `malloc`/`new`）** vs **Pinned Memory（锁页内存 `cudaHostAlloc`）** 的 DMA 传输差异；
 - 掌握唯一靠谱的 GPU 计时模板：**Warmup + `cudaEventRecord` + `cudaEventSynchronize` + `cudaEventElapsedTime`**。
 
+## 算子公式与手算例子
+- **有效传输带宽公式**：
+  $$\text{BW (GB/s)} = \frac{\text{bytes}}{\text{time\_ms} \times 10^{-3} \times 10^9} = \frac{\text{bytes}}{\text{time\_ms} \times 10^6}$$
+- **手算例**：拷贝 `256 MB`（`268,435,456` 字节）耗时 `10.0 ms`：
+  - $\text{BW} = 268{,}435{,}456 / (10.0 \times 10^6) \approx \mathbf{26.8\text{ GB/s}}$（接近 PCIe 4.0 x16 实测上限）
+
 ## 2. 前置环境与编译命令
 ```bash
 nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo pinned_copy.cu main.cpp -o lab04
