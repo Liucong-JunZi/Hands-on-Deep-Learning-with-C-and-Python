@@ -11,16 +11,24 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab12
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo graph_demo.cu main.cpp -o lab12
 ./lab12
 nsys profile -t cuda,nvtx,osrt -o lab12_report ./lab12
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab12_cuda_graph/
 ├── README.md
-└── main.cu
+├── graph_demo.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── graph_demo.cu     # CUDA 实现：__global__ kernel + graph_demo.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "graph_demo.h"，负责造数据、对拍与打印指标
+```
+`graph_demo.h` 接口声明：
+```cpp
+#pragma once
+float run_eager_loop(float* h_x, float* h_y, int n, int num_kernels, int steps);
+float run_cuda_graph(float* h_x, float* h_y, int n, int num_kernels, int steps);
 ```
 模拟 LLM Decode：**连续发射 50 个很小很短的 kernel**（如 `N = 2048` 的 `axpy`），重复执行 `100` 步：
 - **模式 A（Eager 循环）**：每步循环 `50` 次 `<<<grid, block, 0, stream>>>`；

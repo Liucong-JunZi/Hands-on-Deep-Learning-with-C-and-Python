@@ -11,17 +11,25 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab09
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo vec_add_vec4.cu main.cpp -o lab09
 ./lab09
 # 看看 PTX 里是不是真的生成了 ld.global.v4.f32 / st.global.v4.f32！
-nvcc -ptx -O3 -arch=sm_80 main.cu -o lab09.ptx && grep -E "ld\.global\.v4|st\.global\.v4" lab09.ptx
+nvcc -ptx -O3 -arch=sm_75 vec_add_vec4.cu -o lab09.ptx && grep -E "ld\.global\.v4|st\.global\.v4" lab09.ptx
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab09_vectorized/
 ├── README.md
-└── main.cu
+├── vec_add_vec4.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── vec_add_vec4.cu     # CUDA 实现：__global__ kernel + vec_add_vec4.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "vec_add_vec4.h"，负责造数据、对拍与打印指标
+```
+`vec_add_vec4.h` 接口声明：
+```cpp
+#pragma once
+float launch_vec_add_scalar(const float* h_a, const float* h_b, float* h_c, int n);
+float launch_vec_add_float4(const float* h_a, const float* h_b, float* h_c, int n);
 ```
 核心代码提示：
 ```cpp

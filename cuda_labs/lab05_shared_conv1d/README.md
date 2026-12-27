@@ -11,16 +11,24 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab05
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo conv1d.cu main.cpp -o lab05
 ./lab05
 compute-sanitizer --tool racecheck ./lab05
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab05_shared_conv1d/
 ├── README.md
-└── main.cu
+├── conv1d.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── conv1d.cu     # CUDA 实现：__global__ kernel + conv1d.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "conv1d.h"，负责造数据、对拍与打印指标
+```
+`conv1d.h` 接口声明：
+```cpp
+#pragma once
+float launch_conv1d_naive(const float* h_in, const float* h_w, float* h_out, int n);
+float launch_conv1d_smem(const float* h_in, const float* h_w, float* h_out, int n);
 ```
 半径 `R = 3`（核大小 `2*R + 1 = 7`）：
 ```cpp

@@ -12,17 +12,25 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O2 -arch=sm_80 -lineinfo main.cu -o lab02
+nvcc -O2 -std=c++17 -arch=sm_75 -lineinfo indexing.cu main.cpp -o lab02
 ./lab02
 # 必做内存越界检查
 compute-sanitizer ./lab02
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab02_indexing/
 ├── README.md
-└── main.cu
+├── indexing.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── indexing.cu     # CUDA 实现：__global__ kernel + indexing.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "indexing.h"，负责造数据、对拍与打印指标
+```
+`indexing.h` 接口声明：
+```cpp
+#pragma once
+void launch_axpy_1d(const float* h_x, float* h_y, float a, float b, int n);
+void launch_mat_add_2d(const float* h_a, const float* h_b, float* h_c, int rows, int cols, bool col_is_x = true);
 ```
 实现两个 kernel：
 ```cpp

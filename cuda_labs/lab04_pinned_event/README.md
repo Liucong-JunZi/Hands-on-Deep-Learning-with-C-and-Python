@@ -11,16 +11,24 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 main.cu -o lab04
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo pinned_copy.cu main.cpp -o lab04
 ./lab04
 # 可选：对比 PCIe 带宽理论上限（如 PCIe 4.0 x16 单向理论 ~31.5 GB/s，实测 ~25 GB/s）
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab04_pinned_event/
 ├── README.md
-└── main.cu
+├── pinned_copy.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── pinned_copy.cu     # CUDA 实现：__global__ kernel + pinned_copy.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "pinned_copy.h"，负责造数据、对拍与打印指标
+```
+`pinned_copy.h` 接口声明：
+```cpp
+#pragma once
+#include <cstddef>
+void bench_h2d_d2h(size_t bytes, bool pinned, float* h2d_gbs, float* d2h_gbs);
 ```
 测试传输大小：`bytes = 64 MB, 256 MB, 512 MB`。
 

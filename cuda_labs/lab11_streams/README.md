@@ -11,16 +11,24 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab11
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo pipeline.cu main.cpp -o lab11
 nsys profile -t cuda,nvtx,osrt -o lab11_report ./lab11
 # 把 lab11_report.nsys-rep 下载到本地用 Nsight Systems GUI 打开看时间线！
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab11_streams/
 ├── README.md
-└── main.cu
+├── pipeline.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── pipeline.cu     # CUDA 实现：__global__ kernel + pipeline.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "pipeline.h"，负责造数据、对拍与打印指标
+```
+`pipeline.h` 接口声明：
+```cpp
+#pragma once
+float launch_serial_pipeline(const float* h_in, float* h_out, int n);
+float launch_multi_stream_pipeline(const float* h_in, float* h_out, int n, int num_streams = 4);
 ```
 把 `N = 1 << 26` 个 float 切成 `K = 4` 个 chunk，使用：
 - **Pinned Memory**（必须！普通 `malloc` 无法真异步重叠，见 Lab 04）

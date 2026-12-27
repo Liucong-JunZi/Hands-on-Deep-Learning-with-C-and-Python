@@ -46,8 +46,8 @@
 # 0) 查询 GPU 算力（Colab T4=7.5 → sm_75, A100=8.0 → sm_80, L4=8.9 → sm_89）
 nvidia-smi --query-gpu=name,compute_cap --format=csv
 
-# 1) Runtime API 编译（加 -lineinfo 方便 ncu 定位源码行）
-nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo main.cu -o lab
+# 1) Runtime API 编译（标准 .h / .cu / main.cpp，加 -lineinfo 方便 ncu 定位源码行）
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo <module>.cu main.cpp -o lab
 
 # 2) 内存越界 & Shared Memory 竞态检查
 compute-sanitizer ./lab

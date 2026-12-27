@@ -11,16 +11,25 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab06
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo reduce.cu main.cpp -o lab06
 ./lab06
 ncu --set full -k regex:reduce --launch-skip 2 --launch-count 2 -o lab06_ncu ./lab06
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab06_tree_reduce/
 ├── README.md
-└── main.cu
+├── reduce.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── reduce.cu     # CUDA 实现：__global__ kernel + reduce.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "reduce.h"，负责造数据、对拍与打印指标
+```
+`reduce.h` 接口声明：
+```cpp
+#pragma once
+float launch_reduce_v1_divergent(const float* h_in, float* h_out, int n);
+float launch_reduce_v2_sequential(const float* h_in, float* h_out, int n);
+float launch_reduce_v3_first_add(const float* h_in, float* h_out, int n);
 ```
 - `v1`（跨步，发散严重）：`for (int s = 1; s < blockDim.x; s *= 2) { if (tid % (2*s) == 0) smem[tid] += smem[tid + s]; __syncthreads(); }`
 - `v2`（顺序寻址，推荐）：`for (int s = blockDim.x / 2; s > 0; s >>= 1) { if (tid < s) smem[tid] += smem[tid + s]; __syncthreads(); }`

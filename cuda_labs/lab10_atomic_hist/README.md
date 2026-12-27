@@ -11,16 +11,25 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab10
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo histogram.cu main.cpp -o lab10
 ./lab10
 ncu --set full -k regex:hist --launch-skip 1 --launch-count 2 -o lab10_ncu ./lab10
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab10_atomic_hist/
 ├── README.md
-└── main.cu
+├── histogram.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── histogram.cu     # CUDA 实现：__global__ kernel + histogram.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "histogram.h"，负责造数据、对拍与打印指标
+```
+`histogram.h` 接口声明：
+```cpp
+#pragma once
+#include <cstdint>
+float launch_hist_global(const uint8_t* h_data, uint32_t* h_hist, int n);
+float launch_hist_smem(const uint8_t* h_data, uint32_t* h_hist, int n);
 ```
 统计 `N = 1 << 25` 个 `uint8_t`（范围 `0..255`）的直方图 `hist[256]`：
 - `hist_global`：所有线程直接 `atomicAdd(&global_hist[data[i]], 1)`；

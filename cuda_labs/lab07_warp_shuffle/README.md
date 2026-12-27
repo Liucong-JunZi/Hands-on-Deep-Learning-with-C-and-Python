@@ -11,16 +11,24 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab07
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo warp_reduce.cu main.cpp -o lab07
 ./lab07
 ncu --set full -k regex:reduce --launch-skip 2 --launch-count 2 -o lab07_ncu ./lab07
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab07_warp_shuffle/
 ├── README.md
-└── main.cu
+├── warp_reduce.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── warp_reduce.cu     # CUDA 实现：__global__ kernel + warp_reduce.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "warp_reduce.h"，负责造数据、对拍与打印指标
+```
+`warp_reduce.h` 接口声明：
+```cpp
+#pragma once
+float launch_smem_tree_reduce(const float* h_in, float* h_out, int n);
+float launch_warp_shfl_reduce(const float* h_in, float* h_out, int n, int block_size = 256);
 ```
 标准模板（背熟它！）：
 ```cpp

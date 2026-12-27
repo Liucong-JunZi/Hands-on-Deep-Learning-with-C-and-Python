@@ -11,7 +11,7 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab08
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo transpose.cu main.cpp -o lab08
 ./lab08
 ncu --metrics \
   l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum,\
@@ -20,11 +20,20 @@ ncu --metrics \
   -k regex:transpose ./lab08
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab08_transpose/
 ├── README.md
-└── main.cu
+├── transpose.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── transpose.cu     # CUDA 实现：__global__ kernel + transpose.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "transpose.h"，负责造数据、对拍与打印指标
+```
+`transpose.h` 接口声明：
+```cpp
+#pragma once
+float launch_transpose_naive(const float* h_in, float* h_out, int rows, int cols);
+float launch_transpose_smem(const float* h_in, float* h_out, int rows, int cols);
+float launch_transpose_smem_pad(const float* h_in, float* h_out, int rows, int cols);
 ```
 矩阵大小 `4096 × 4096`（`float`，约 64 MB 读 + 64 MB 写）：
 - `transpose_naive`：直接 `out[col * rows + row] = in[row * cols + col];`

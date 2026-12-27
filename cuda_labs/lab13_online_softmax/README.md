@@ -12,16 +12,24 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab13
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo softmax.cu main.cpp -o lab13
 ./lab13
 ncu --set full -k regex:softmax --launch-skip 2 --launch-count 2 -o lab13_ncu ./lab13
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab13_online_softmax/
 ├── README.md
-└── main.cu
+├── softmax.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── softmax.cu     # CUDA 实现：__global__ kernel + softmax.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "softmax.h"，负责造数据、对拍与打印指标
+```
+`softmax.h` 接口声明：
+```cpp
+#pragma once
+float launch_safe_softmax(const float* h_in, float* h_out, int rows, int cols);
+float launch_online_softmax(const float* h_in, float* h_out, int rows, int cols);
 ```
 输入矩阵 `[rows, cols]`（例如 `rows = 4096, cols = 4096`），**1 个 Block 处理 1 行**，复用 Lab 07 的 `warp_reduce_max` / `warp_reduce_sum`：
 - `safe_softmax`（3 趟）：① 求行最大值 `m` → ② 求 `d = sum(exp(x - m))` → ③ 写出 `exp(x - m) / d`；

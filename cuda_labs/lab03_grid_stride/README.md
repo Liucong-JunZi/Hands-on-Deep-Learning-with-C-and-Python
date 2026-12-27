@@ -11,15 +11,23 @@
 
 ## 2. 前置环境与编译命令
 ```bash
-nvcc -O3 -arch=sm_80 -lineinfo main.cu -o lab03
+nvcc -O3 -std=c++17 -arch=sm_75 -lineinfo grid_stride.cu main.cpp -o lab03
 ./lab03
 ```
 
-## 3. 目录结构与接口契约
+## 3. 目录结构与接口契约（标准 `.h / .cu / main.cpp`）
 ```text
 lab03_grid_stride/
 ├── README.md
-└── main.cu
+├── grid_stride.h      # 纯 C++ 声明：暴露 Host 启动/测速函数（不泄露 <cuda_runtime.h>）
+├── grid_stride.cu     # CUDA 实现：__global__ kernel + grid_stride.h 中声明的函数
+└── main.cpp       # 纯 C++ 入口：只 #include "grid_stride.h"，负责造数据、对拍与打印指标
+```
+`grid_stride.h` 接口声明：
+```cpp
+#pragma once
+float launch_vec_add_1to1(const float* d_a, const float* d_b, float* d_c, int n);
+float launch_vec_add_stride(const float* d_a, const float* d_b, float* d_c, int n, int grid_mult);
 ```
 核心写法：
 ```cpp
