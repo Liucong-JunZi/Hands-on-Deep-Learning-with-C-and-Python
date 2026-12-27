@@ -74,8 +74,15 @@ GPU: <型号> | SMs: 108
 2. 相比“1 线程 1 元素”，Grid-Stride Loop 在 **线程创建/销毁开销** 和 **单线程数据复用（如先读一个公共常量）** 上有什么优势？
 3. 在一个线程循环里，相邻线程在每一轮 `i` 访问的显存地址是否依然保持**合并访存（Coalesced）**？
 
-## 8. 本地实验记录
-- GPU SM 数量：`____`
-- 1 线程 1 元素：`____ ms` / `____ GB/s`
-- `stride (grid=32*SM)`：`____ ms` / `____ GB/s`
-- 思考总结：`________`
+## 8. 本地实验记录（Tesla T4, 40 SMs, 理论带宽 ~320 GB/s）
+- GPU SM 数量：`40`
+- `1-to-1`：**`261.7–264.1 GB/s`**（约 **82% 峰值带宽**）
+- `stride`（`blocksize = 256`）：
+  - `k = 1`（40 Blocks，25% Occupancy）：`146.83 GB/s`
+  - `k = 4`（160 Blocks，100% Occupancy）：`203.45 GB/s`（**+39%**）
+  - `k = 8`（320 Blocks）：`210.76 GB/s`
+  - `k = 32`（1280 Blocks）：`227.00 GB/s`
+  - `k = 64`（2560 Blocks）：`233.19 GB/s`
+- 踩坑与结论：
+  1. 首次把 `cudaMalloc/cudaMemcpy/cudaFree` 包进 `cudaEvent` 测出只有 `2.6–3.4 GB/s`（PCIe + 分配耗时）；改为 warmup 1 次并只包 kernel 后立刻恢复 `~262 GB/s`。
+  2. T4 上 `vec_add` 极简，Grid-Stride 多出循环/分支开销，纯带宽略低于 `1-to-1`；但 `k=1 → 4 → 64` 清晰验证了 Occupancy 对掩盖显存延迟的作用。
