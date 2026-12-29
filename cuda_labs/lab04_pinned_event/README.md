@@ -62,6 +62,7 @@ Size = 256 MB:
 3. 为什么 PyTorch `DataLoader(pin_memory=True)` 能加速训练？这和 **多级 KV Cache（DRAM→HBM）** 有什么关系？
 
 ## 8. 本地实验记录
-- Pageable H2D / D2H：`____` / `____ GB/s`
-- Pinned H2D / D2H：`____` / `____ GB/s`
-- 不加同步的假耗时：`____ ms`
+- 测试环境：Colab Tesla T4 (`sm_75`, PCIe Gen3 x16 理论单向 `15.75 GB/s`)，`bytes = 102,400,000` (`~97.7 MiB`)
+- Pageable H2D / D2H：`3.13 GB/s` / `1.02 GB/s`
+- Pinned H2D / D2H：`12.20 GB/s` / `13.08 GB/s`（H2D 快 **3.9×**，D2H 快 **12.8×**！）
+- 不加同步的假耗时：`____ ms`（可选对照）
