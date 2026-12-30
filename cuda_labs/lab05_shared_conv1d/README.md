@@ -78,6 +78,8 @@ __global__ void conv1d_smem (const float* in, const float* w, float* out, int n)
 3. 为什么 `nvcc` 下 **`compute-sanitizer --tool racecheck`** 是排查 `__shared__` 同步 bug 的神器？
 
 ## 8. 本地实验记录
-- `conv1d_naive` vs `conv1d_smem`：`____ ms` vs `____ ms`
-- 删掉 `__syncthreads()` 后是否复现错误：`____`
-- `racecheck` 输出摘要：`________`
+- 测试环境：Colab Tesla T4 (`sm_75`)，`n = 1024`，`K = 7`（左填充因果卷积）
+- `conv1d_naive` vs `conv1d_smem`：`0.144736 ms` vs `0.035616 ms`（**`4.06×`** 加速）
+- `racecheck` 输出摘要：`RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)`
+- 备注：`compute-sanitizer --tool racecheck` 下测速会因 `__shared__` 插桩变反（`2.04 ms` vs `4.00 ms`），真实耗时需裸跑 `./lab05`。
+- 后续待完善项：`conv1d_smem` 补齐右 Halo `tile[256..261]`、`D2H` 拷贝与 `cudaFree`、以及大 `n` + CPU 参考对拍。
