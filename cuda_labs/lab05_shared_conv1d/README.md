@@ -78,8 +78,15 @@ __global__ void conv1d_smem (const float* in, const float* w, float* out, int n)
 3. 为什么 `nvcc` 下 **`compute-sanitizer --tool racecheck`** 是排查 `__shared__` 同步 bug 的神器？
 
 ## 8. 本地实验记录
-- 测试环境：Colab Tesla T4 (`sm_75`)，`n = 1024`，`K = 7`（左填充因果卷积）
-- `conv1d_naive` vs `conv1d_smem`：`0.144736 ms` vs `0.035616 ms`（**`4.06×`** 加速）
+- 测试环境：Colab Tesla T4 (`sm_75`)，左填充因果卷积
+- `n = 1024, K = 7`（首轮无 warmup）：`conv1d_naive` `0.144736 ms` vs `conv1d_smem` `0.035616 ms`
+- `n = 1 << 24 (16.78M)` 真实压测：
+  - `K = 7`（循环内 `h_out[idx] +=`）：`naive` `1.2736 ms` vs `smem` `1.3328 ms`
+  - `K = 7`（改寄存器 `sum` 累加）：`naive` `0.7453 ms` vs `smem` `0.7389 ms`（**`~182 GB/s`**，`1.80×` 提速）
+  - `K = 65`：`naive` `3.6119 ms` vs `smem` **`3.4374 ms`**
+  - `K = 257`（连续 3 轮）：
+    - `naive`：`23.3858 ms` / `15.9379 ms` / `12.3966 ms`
+    - `smem`：`23.1514 ms` / `15.6956 ms` / `12.1724 ms`
+    - **`smem_no_head + CPU算头部`**：**`23.0362 ms`** / **`15.6262 ms`** / **`12.1126 ms`**（3 轮全胜，GPU 跳过左边界分支 + CPU 重叠算前 `PAD` 个）
 - `racecheck` 输出摘要：`RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)`
-- 备注：`compute-sanitizer --tool racecheck` 下测速会因 `__shared__` 插桩变反（`2.04 ms` vs `4.00 ms`），真实耗时需裸跑 `./lab05`。
-- 后续待完善项：`conv1d_smem` 补齐右 Halo `tile[256..261]`、`D2H` 拷贝与 `cudaFree`、以及大 `n` + CPU 参考对拍。
+- 备注：`compute-sanitizer --tool racecheck` 下测速会因 `__shared__` 插桩变反，真实耗时需裸跑 `./lab05`。
