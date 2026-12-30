@@ -65,6 +65,16 @@ float launch_reduce_v3_first_add(const float* h_in, float* h_out, int n);
 2. `v2` 的 `for` 循环中，当 `s <= 16`（只剩 1 个 Warp 在干活）时，继续调用 `__syncthreads()` 有什么浪费？下一题 `Lab 07` 会怎么干掉它？
 3. 在 `ncu` 中查看 `v1` vs `v2` 的 **`Branch Efficiency`** 和 **`smsp__sass_average_branch_targets_threads_uniform.pct`**。
 
+> **Bank Conflict 易错直觉（`BLOCK = 256`、`v2` 第一轮 `s = 128`）**  
+> 问：下标 `159 / 191 / 223 / 255` 取模 32 全等于 **31**（都在 **Bank 31**），`sdata[tid] += sdata[tid + 128]` 不会冲突吗？  
+> 答：**不会！** Bank Conflict **只发生在同一个 Warp（32 线程）的同一条访存指令内部**。这 4 个下标分别属于 4 个不同的 Warp：
+> - Warp 0 (`tid 0..31`) → `sdata[128..159]`（含 `159`）→ Bank `0..31`，**0 冲突**
+> - Warp 1 (`tid 32..63`) → `sdata[160..191]`（含 `191`）→ Bank `0..31`，**0 冲突**
+> - Warp 2 (`tid 64..95`) → `sdata[192..223]`（含 `223`）→ Bank `0..31`，**0 冲突**
+> - Warp 3 (`tid 96..127`) → `sdata[224..255]`（含 `255`）→ Bank `0..31`，**0 冲突**
+>
+> （且 `sdata[tid]` 与 `sdata[tid + 128]` 是两条独立的访存指令，各自均 0 冲突。）
+
 ## 8. 本地实验记录
 - `v1` / `v2` / `v3` 耗时与带宽：`____` / `____` / `____`
 - `ncu` 关键差异：`________`
