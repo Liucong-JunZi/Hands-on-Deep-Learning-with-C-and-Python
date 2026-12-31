@@ -76,5 +76,18 @@ float launch_reduce_v3_first_add(const float* h_in, float* h_out, int n);
 > （且 `sdata[tid]` 与 `sdata[tid + 128]` 是两条独立的访存指令，各自均 0 冲突。）
 
 ## 8. 本地实验记录
-- `v1` / `v2` / `v3` 耗时与带宽：`____` / `____` / `____`
-- `ncu` 关键差异：`________`
+- 测试环境：Colab Tesla T4 (`sm_75`, 40 SMs, `320 GB/s`), `N = 1, 255, 256, 257, 16,777,216 (1 << 24)` — **全部 `[PASS]`**（`double` 参考累加）
+- `v1` / `v2` / `v3` 带宽（`CUDA Event`，`N = 1<<24`）：
+  - `reduce_v1_divergent`（跨步取模）：**`39.00 GB/s`**（`rel_err = 1.87e-07`，`1.00×`）
+  - `reduce_v2_sequential`（顺序寻址）：**`64.13 GB/s`**（`rel_err = 1.19e-07`，**`1.64×`**）
+  - `reduce_v3_first_add`（加载预加 + `grid` 减半）：**`119.37 GB/s`**（`rel_err = 8.69e-07`，**`3.06×`**）
+- `ncu --set full` 关键差异（`N = 1<<24`）：
+  - **Duration**：`2.75 ms` → `1.60 ms` → **`0.83 ms`**
+  - **Grid Size**：`65,536` → `65,536` → **`32,768`**
+  - **Executed Instructions**：`154.9M` → `52.2M` → **`27.9M`**（砍掉 **`5.5×`** 指令！）
+  - **DRAM Throughput**：`10.28%` (`32.9 GB/s`) → `18.02%` (`57.6 GB/s`) → **`34.22%` (`109.4 GB/s`)**
+  - **L1/TEX Cache Throughput**：`49.82%` → **`85.80%`** → **`85.41%`**（Shared Memory 管线成为新瓶颈 → 引出 Lab 07 Warp Shuffle！）
+  - **ALU Pipe**：`v1` 高达 `50.8%`（`tid % (2*s)` 取模开销）→ `v2` `20.3%` → `v3` `26.3%`
+  - **Achieved Occupancy**：`94.23%` / `90.25%` / `90.35%`
+  - **Branch Efficiency**：均为 `100%`（编译器采用 predication 谓词优化）；`Avg. Not Predicated Off Threads Per Warp` = `24.47 / 19.94 / 20.73`
+  - **L2 Slice 不均**：`v1` 最高 slice 比均值高 **`+44.41%`**（大量 `atomicAdd` / `RED` 砸向同一地址）
