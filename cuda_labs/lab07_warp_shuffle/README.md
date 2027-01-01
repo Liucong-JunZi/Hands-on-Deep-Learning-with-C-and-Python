@@ -71,5 +71,19 @@ __device__ __forceinline__ float warp_reduce_sum(float val) {
 3. 在 `ncu` 中对比 Lab 06 与 Lab 07 的 **Shared Memory 访问量** 和 **`Barrier Stall`**。
 
 ## 8. 本地实验记录
-- `smem_tree` vs `warp_shfl`：`____ ms` vs `____ ms`
-- `ncu` 中 `Barrier Stall` 变化：`________`
+- 测试环境：Colab Tesla T4 (`sm_75`, 40 SMs, `320 GB/s`), `N = 1, 255, 256, 257, 16,777,216 (1 << 24)` — **全部 `[PASS]`**（`double` 参考累加）
+- 裸跑 `./lab07` 带宽（`CUDA Event`, `N = 1<<24`）：
+  - `smem_tree_reduce` (`grid=65536`)：`69.41 GB/s`（`rel_err = 5.11e-08`）
+  - `warp_shfl_reduce` (`grid=160` + `Grid-Stride` + `smem[8]` 1-atomic/block)：**`219.85 GB/s`**（`rel_err = 1.19e-07`）
+- 20 轮预热对照实验（`5 warmup + 20 runs`）：
+  - `with __syncthreads` (`grid=160`): `min = 0.2886 ms (232.55 GB/s)`, `med = 0.2908 ms (230.74 GB/s)`
+  - `NO __syncthreads` (`grid=160`): `min = 0.2882 ms (232.84 GB/s)`, `med = 0.2915 ms (230.20 GB/s)`
+  - `smem[8]` 1-atomic/blk (`grid=160`): `min = 0.2882 ms (232.84 GB/s)`, `med = 0.2911 ms (230.56 GB/s)`
+  - `smem[8]` 1-atomic/blk (`grid=320`): **`min = 0.2806 ms (239.13 GB/s)`, `med = 0.2836 ms (236.59 GB/s)`**
+  - 踩坑对比：`grid=65536` 且每 Warp 各发 `atomicAdd`（`524,288` 次）时仅 **`36.16 GB/s`**！
+- **`ncu` 精确指标对比（`N = 1<<24`, `--launch-skip 8 --launch-count 2`）**：
+  - `Duration`：`1.60 ms` → **`324.86 µs`（`4.93×` 提速！相对 Lab 06 v1 `2.75 ms` 共 `8.46×`！）**
+  - `DRAM Throughput`：`17.79%` → **`85.64%`**（吃满 T4 显存带宽墙！）
+  - `L1/TEX Throughput`：`85.80%` → **`28.20%`**（彻底消除 Shared Memory 拥堵！）
+  - `Executed Instructions`：`52,166,656` → **`4,232,864`**（暴降 **`12.3×`**，相对 Lab 06 v1 `154.9M` 降 **`36.6×`**！）
+  - `Active Warps (Occupancy)`：`90.34%` → **`101.02%`**
